@@ -107,6 +107,7 @@ lessons and the [device lab](tools/device_lab/) for optional native test tooling
 | --- | --- |
 | Local health / `up --wait` | A recent local heartbeat; confirms liveness, not an authenticated VideoIPath session |
 | Readiness file | `device` means in-memory model available, **not physical equipment**; `videoipath` means backend session connected |
+| [Driver Hub control check](deployment/DRIVERHUB.md#instance-status-in-driver-hub) | `GET /control` returns 200 only when both dependencies are ready. Approval is checked in VideoIPath using the node ID. |
 | Dependency outage | Inspect sanitized logs/readiness and restore the dependency; do not restart solely because it is unavailable |
 | `unhealthy` | Inspect local progress; plain Compose does not automatically restart an unhealthy process |
 | Permanent startup/auth/TLS failure | Correct the setting, trust chain or authorization; see `DRIVER_RESTART_POLICY` in [`.env.example`](.env.example) for retry behavior |

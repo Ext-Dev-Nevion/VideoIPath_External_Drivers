@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.5.0] — Unreleased
+
+- Declare the Driver Hub `GET /control` check on container port 8080. **Connected** reflects the current authenticated session and demo-device availability. Inventory approval still requires checking the node ID in VideoIPath. Existing instances need the new image and matching declaration to gain the check; no input migration is required.
+- Native `driver` and the supplied Compose deployment keep their existing local heartbeat and readiness commands. The image's default command additionally enables the HTTP listener for Driver Hub.
+
 ## [0.4.0] — 2026-11-28
 
 - `driver-config.json` uses schemaVersion 2 to declare what the configuration parser already enforces. `videoipathUrl` accepts only `wss://<host>/x-driver/v1` without credentials, query or fragment; `logLevel` and `configurationOrder` accept only their listed words. Runtime behavior is unchanged. `tests/declared-values.json` checks the declaration against the parser and lists the rules the declaration cannot express.

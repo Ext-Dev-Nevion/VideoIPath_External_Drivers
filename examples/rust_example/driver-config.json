@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "controlHealth": {"port": 8080, "path": "/control"},
   "inputs": [
     {"name": "videoipathUrl", "type": "string", "required": true, "minLength": 1, "env": "VIDEOIPATH_URL", "description": "Complete wss:// endpoint ending in /x-driver/v1 without credentials, query or fragment. The driver adds node_id itself.",
      "url": {"schemes": ["wss"], "path": "/x-driver/v1", "allowCredentials": false, "allowQuery": false, "allowFragment": false}},

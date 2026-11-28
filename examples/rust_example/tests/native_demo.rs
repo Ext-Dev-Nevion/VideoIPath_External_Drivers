@@ -18,6 +18,7 @@ use std::{
     time::Duration,
 };
 use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
     time::timeout,
 };
@@ -234,12 +235,46 @@ fn changed(values: Value) -> Value {
     json!({"message_id":null,"message_type":"async_values_changed","data":{"location":null,"values":values}})
 }
 
+async fn wait_probe(address: std::net::SocketAddr, expected: u16) {
+    bounded("control health transition", async {
+        loop {
+            if let Ok(mut socket) = TcpStream::connect(address).await {
+                socket
+                    .write_all(b"GET /control HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                    .await
+                    .unwrap();
+                let mut reply = String::new();
+                socket.read_to_string(&mut reply).await.unwrap();
+                assert!(
+                    reply.ends_with("\r\n\r\n"),
+                    "probe must not expose a response body"
+                );
+                if reply.starts_with(&format!("HTTP/1.1 {expected} ")) {
+                    return;
+                }
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn native_demo_tls_events_reconnect_and_restart() {
     timeout(Duration::from_secs(40), async {
         let (directory, mut command, listener, tls) = fixture().await;
+        let probe_socket = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let probe = probe_socket.local_addr().unwrap();
+        command.args(["--control-port", &probe.port().to_string()]);
+        drop(probe_socket);
+        // A volume can survive an unclean shutdown. It cannot establish this process's session.
+        let state = directory.path().join("state");
+        std::fs::create_dir(&state).unwrap();
+        std::fs::write(state.join("readiness"), "device=true\nvideoipath=true\n").unwrap();
         let mut first = Process::spawn(&mut command, directory.path());
+        wait_probe(probe, 503).await;
         let mut backend = accept(&listener, &tls).await;
+        wait_probe(probe, 200).await;
         let structure = exchange(&mut backend, 1, "get_structure", json!({})).await;
         validate_structure(&structure).unwrap();
         assert_eq!(structure["version"], env!("CARGO_PKG_VERSION"));
@@ -272,11 +307,14 @@ async fn native_demo_tls_events_reconnect_and_restart() {
 
         // Force loss of the backend transport while retaining the same OS process.
         drop(backend);
+        wait_probe(probe, 503).await;
         let mut backend = accept(&listener, &tls).await;
+        wait_probe(probe, 200).await;
         assert_eq!(exchange(&mut backend, 8, "get_structure", json!({})).await, structure);
         assert_eq!(exchange(&mut backend, 9, "get_dynamic_values", read.clone()).await, updated);
         assert_eq!(exchange(&mut backend, 10, "alarms", json!({})).await, json!([alarm]));
         first.terminate().await;
+        assert!(TcpStream::connect(probe).await.is_err(), "probe still listening after shutdown");
         assert_eq!(std::fs::read_to_string(directory.path().join("state/readiness")).unwrap(),
             "device=false\nvideoipath=false\n");
         assert!(!directory.path().join("state/heartbeat").exists());

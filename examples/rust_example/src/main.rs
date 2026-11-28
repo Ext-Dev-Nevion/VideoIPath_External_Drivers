@@ -1,11 +1,23 @@
 //! Connect the API lessons to VideoIPath. Replace DemoDevice with your vendor adapter.
 //! No simulated-device service or second protocol is part of this executable.
+mod control_health;
+
 use rust_example::{
     application, config::Config, demo::DemoDevice, diagnostics, identity::NodeLock, protocol,
     registry::Registry, session, tls,
 };
-use std::{path::PathBuf, process::ExitCode, sync::Arc, time::Duration};
+use std::{
+    num::NonZeroU16,
+    path::PathBuf,
+    process::ExitCode,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 use tokio::{
+    net::TcpListener,
     sync::mpsc,
     time::{Instant, timeout},
 };
@@ -21,10 +33,20 @@ async fn main() -> ExitCode {
     }));
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mode = args.first().map(String::as_str).unwrap_or("help");
-    if args.len() > 1 {
-        eprintln!("unexpected arguments; use --help");
-        return ExitCode::FAILURE;
-    }
+    let control_port = match args.as_slice() {
+        [driver, option, port] if driver == "driver" && option == "--control-port" => {
+            let Ok(port) = port.parse::<NonZeroU16>() else {
+                eprintln!("invalid control port (expected 1..65535)");
+                return ExitCode::FAILURE;
+            };
+            Some(port)
+        }
+        [] | [_] => None,
+        _ => {
+            eprintln!("unexpected arguments; use --help");
+            return ExitCode::FAILURE;
+        }
+    };
     match mode {
         "--version" => {
             println!("rust-example {}", env!("CARGO_PKG_VERSION"));
@@ -32,7 +54,7 @@ async fn main() -> ExitCode {
         }
         "help" | "--help" => {
             println!(
-                "rust-example: driver | check-config | health | status | --version\nAPI teaching example with in-memory state. Configuration: .env.example.\nOffline lessons: cargo run --locked --example api_walkthrough"
+                "rust-example: driver [--control-port PORT] | check-config | health | status | --version\nAPI teaching example with in-memory state. Configuration: .env.example.\nOffline lessons: cargo run --locked --example api_walkthrough"
             );
             return ExitCode::SUCCESS;
         }
@@ -76,7 +98,7 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     }
-    match run().await {
+    match run(control_port).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(cause) => {
             eprintln!("{cause}");
@@ -85,7 +107,31 @@ async fn main() -> ExitCode {
     }
 }
 
-async fn run() -> Result<(), &'static str> {
+struct Readiness {
+    device: Arc<DemoDevice>,
+    session: AtomicBool,
+    stop: CancellationToken,
+    directory: PathBuf,
+}
+
+impl Readiness {
+    fn snapshot(&self) -> (bool, bool) {
+        if self.stop.is_cancelled() {
+            return (false, false);
+        }
+        (self.device.healthy(), self.session.load(Ordering::Relaxed))
+    }
+
+    fn set_session(&self, connected: bool) {
+        self.session.store(connected, Ordering::Relaxed);
+        let (device, vip) = self.snapshot();
+        if diagnostics::readiness(&self.directory, device, vip).is_err() {
+            tracing::warn!("could not write local readiness file");
+        }
+    }
+}
+
+async fn run(control_port: Option<NonZeroU16>) -> Result<(), &'static str> {
     let config = Arc::new(
         Config::environment(true).map_err(|_| "invalid configuration; check .env.example")?,
     );
@@ -113,15 +159,39 @@ async fn run() -> Result<(), &'static str> {
     // Adaptation point: construct/authenticate your vendor adapter here. Demo
     // state lives across WebSocket reconnects, but deliberately resets on restart.
     let device = Arc::new(DemoDevice::new(registry.clone()));
-    let stop = CancellationToken::new();
-    let result = supervised(
-        supervise(config.clone(), registry, device, connector, stop.clone()),
-        config.clone(),
-        stop,
-    )
-    .await;
+    let readiness = Arc::new(Readiness {
+        device,
+        session: AtomicBool::new(false),
+        stop: CancellationToken::new(),
+        directory: config.state_directory.clone(),
+    });
+    readiness.set_session(false);
+    let probe = readiness.clone();
+    let listener = match control_port {
+        Some(port) => Some(
+            TcpListener::bind(("0.0.0.0", port.get()))
+                .await
+                .map_err(|_| "could not bind control health port")?,
+        ),
+        None => None,
+    };
+    let server = async move {
+        let Some(listener) = listener else {
+            return std::future::pending().await;
+        };
+        control_health::serve(listener, move || probe.snapshot()).await
+    };
+    let result = tokio::select! {
+        result = supervised(
+            supervise(config.clone(), registry, connector, readiness.clone()),
+            config.clone(),
+            readiness.clone(),
+        ) => result,
+        _ = server => Err("control health listener failed"),
+    };
+    readiness.stop.cancel();
+    readiness.set_session(false);
     let _ = std::fs::remove_file(config.state_directory.join("heartbeat"));
-    let _ = diagnostics::readiness(&config.state_directory, false, false);
     result
 }
 
@@ -129,7 +199,7 @@ async fn run() -> Result<(), &'static str> {
 async fn supervised<F>(
     run: F,
     config: Arc<Config>,
-    stop: CancellationToken,
+    readiness: Arc<Readiness>,
 ) -> Result<(), &'static str>
 where
     F: std::future::Future<Output = Result<(), &'static str>>,
@@ -149,7 +219,8 @@ where
             _=sigint.recv()=>break,
         }
     }
-    stop.cancel();
+    readiness.stop.cancel();
+    readiness.set_session(false);
     timeout(config.shutdown_timeout, &mut run)
         .await
         .map_err(|_| "shutdown deadline exceeded")?
@@ -179,10 +250,11 @@ fn handler(device: Arc<DemoDevice>, registry: Arc<Registry>) -> session::Handler
 async fn supervise(
     config: Arc<Config>,
     registry: Arc<Registry>,
-    device: Arc<DemoDevice>,
     connector: Arc<rustls::ClientConfig>,
-    stop: CancellationToken,
+    readiness: Arc<Readiness>,
 ) -> Result<(), &'static str> {
+    let stop = &readiness.stop;
+    let device = &readiness.device;
     let mut attempt = 0u32;
     loop {
         if stop.is_cancelled() {
@@ -191,7 +263,6 @@ async fn supervise(
         if !device.healthy() {
             return Err("demo state unavailable");
         }
-        let _ = diagnostics::readiness(&config.state_directory, true, false);
         let start = Instant::now();
         let request = tls::request(&config).map_err(|_| "invalid WebSocket credentials")?;
         let ws_config = WebSocketConfig::default()
@@ -204,7 +275,7 @@ async fn supervise(
         };
         match opened {
             Ok(Ok((socket, _))) => {
-                let _ = diagnostics::readiness(&config.state_directory, true, true);
+                readiness.set_session(true);
                 tracing::info!("VideoIPath session established (in-memory demonstration device)");
                 let generation = stop.child_token();
                 let (send, receive) = mpsc::channel(config.outbound_limit);
@@ -231,7 +302,8 @@ async fn supervise(
                     }
                 });
                 let healthy = device.clone();
-                let reason = session::run_independent(
+                let session_status = readiness.clone();
+                let reason = session::run_independent_observed(
                     socket,
                     handler(device.clone(), registry.clone()),
                     receive,
@@ -244,11 +316,11 @@ async fn supervise(
                         ipt: config.ipt_timeout,
                     },
                     generation.clone(),
+                    move || session_status.set_session(false),
                 )
                 .await;
                 generation.cancel();
                 let _ = events.await;
-                let _ = diagnostics::readiness(&config.state_directory, device.healthy(), false);
                 tracing::warn!(reason, "session ended");
                 if start.elapsed() > Duration::from_secs(60) {
                     attempt = 0;

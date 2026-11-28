@@ -13,7 +13,7 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    io::DuplexStream,
+    io::{AsyncReadExt, DuplexStream},
     sync::{Notify, mpsc, oneshot},
     task::JoinHandle,
     time::{advance, timeout},
@@ -348,17 +348,29 @@ async fn significant_event_queue_overload_retires_generation() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn slow_writer_is_bounded_and_retires_generation() {
-    let mut generation = Generation::ordinary(echo_handler()).await;
-    generation.synchronize(1).await;
-    // Larger than the memory socket's capacity: without a peer reader, send cannot complete.
-    generation.events.send(json!({"message_id":null,"message_type":"async_values_changed","data":"x".repeat(131_072)})).await.unwrap();
-    settle().await;
-    advance(Duration::from_secs(1)).await;
-    assert_eq!(
-        bounded(generation.task).await.unwrap(),
-        "writer unavailable"
-    );
+async fn stalled_writer_reports_disconnect_before_close_finishes() {
+    let (client, mut peer) = tokio::io::duplex(64);
+    let client = WebSocketStream::from_raw_socket(client, Role::Client, None).await;
+    let (events, incoming) = mpsc::channel(1);
+    let (notify, disconnected) = oneshot::channel();
+    let task = tokio::spawn(session::run_independent_observed(
+        client,
+        echo_handler(),
+        incoming,
+        Arc::new(|| true),
+        limits(),
+        CancellationToken::new(),
+        move || notify.send(()).unwrap(),
+    ));
+    events.send(json!({"message_id":null,"message_type":"async_values_changed","data":"x".repeat(1024)})).await.unwrap();
+    // Observe the start of the write, then leave the socket open and its buffer full.
+    bounded(peer.read_u8()).await.unwrap();
+    timeout(Duration::from_millis(1500), disconnected)
+        .await
+        .expect("readiness must clear at the one-second send deadline")
+        .unwrap();
+    assert!(!task.is_finished(), "close is still draining");
+    assert_eq!(bounded(task).await.unwrap(), "writer unavailable");
 }
 
 struct OnDrop(Arc<AtomicBool>);
