@@ -10,6 +10,12 @@
 4. Supply the full `wss://<host>/x-driver/v1` endpoint, a stable non-placeholder node UUID, and a local credential reference for `videoipathToken`. The process reads the resolved secret in `VIDEOIPATH_TOKEN`; it does not read a token file. Keep actual values out of release files and logs. For manual Compose, copy `.env.example` to `.env` with mode `0600`; edit privately and single-quote literal values containing `$` or `#`. Exported environment variables take precedence over `.env`.
 5. Prepare the shared host lock directory (default `/var/lock/videoipath-drivers`, UID:GID `10001:10001`, mode `0700`). Every instance on that host must bind the same underlying lock directory. Create `deployment/certificates/` even when using system trust. For a private CA, place only the public certificate there and set `VIDEOIPATH_CA_BUNDLE` to its readable container path under `/etc/rust-example/certificates/`. The process needs outbound access to the configured VideoIPath endpoint. Driver Hub maps a port for the control check; manual Compose publishes no host port.
 
+## Set the label advertised to VideoIPath
+
+With the 0.6.0 image and its matching declaration, open the instance in Driver Hub → **Configuration → Edit**, enter `Rust Test Device 2` for `deviceLabel`, and apply the configuration to restart the driver. Keep the existing node ID. For manual Compose, set `DRIVER_DEVICE_LABEL='Rust Test Device 2'` in `.env` and recreate the driver container.
+
+After reconnect, the driver returns the new root label in `get_structure`. Find the existing node ID in VideoIPath Inventory to verify the result. Omitting the input keeps `External Driver API Example`; an explicitly empty string is invalid. The pencil that edits the Hub display name changes only what Driver Hub shows.
+
 ## Validate before stopping an existing instance
 
 Validate the intended settings against this version's `driver-config.json`. Then run the candidate image's own parser using the **target** Compose settings. This also checks UUID/URL rules, readable CA path, and related timeouts; it does not acquire the node lock, open a connection or print setting values:

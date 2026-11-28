@@ -141,7 +141,7 @@ async fn run(control_port: Option<NonZeroU16>) -> Result<(), &'static str> {
         .with_env_filter(format!("rust_example={}", config.log_level))
         .init();
     let registry = Arc::new(
-        Registry::new()
+        Registry::with_device_label(&config.device_label)
             .with_configuration_order(&config.configuration_order)
             .map_err(|_| "invalid configuration order")?,
     );

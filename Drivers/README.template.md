@@ -48,6 +48,7 @@ State whether the driver meets the [Driver Hub checklist](https://github.com/Vid
   | `<name>` | `string` | yes | `file: /run/secrets/<name>` | yes | | | <hint> | Operator (Nomad Variable key) |
   | `<name>` | `string` | no | `env: <NAME>` | no | `info` | one of `trace`, `debug`, `info`, `warn`, `error` | <hint> | Operator |
 
+- **Device label in VideoIPath:** say whether the advertised name comes from the device, a fixed default, or an operator input. If configurable, list the input and default above and explain when a rename takes effect. The Hub display name is separate; keep the same node UUID when changing the label.
 - **Site prerequisites:** what must be true at the site for valid values to work, and which the declaration cannot check: DNS names that must resolve, the CA that must be trusted (and how to supply it), listeners that must be reachable from the Nomad clients, firewall openings. Keep these apart from the accepted values above: a value can be valid and still fail at a site that lacks a prerequisite.
 
 - **Health endpoint:** the declared `controlHealth` port and path, and exactly when it answers 2xx (only while the VideoIPath session is authenticated and the device is reachable). If there is none, say so: Driver Hub then shows communication as not observable.

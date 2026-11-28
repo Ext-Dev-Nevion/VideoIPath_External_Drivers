@@ -94,7 +94,7 @@ async fn main() -> ExitCode {
         };
     }
     let registry = Arc::new(
-        Registry::new()
+        Registry::with_device_label(&config.device_label)
             .with_configuration_order(&config.configuration_order)
             .expect("validated configuration order"),
     );

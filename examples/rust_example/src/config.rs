@@ -3,8 +3,11 @@ use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 use url::Url;
 use uuid::Uuid;
 
+pub const DEFAULT_DEVICE_LABEL: &str = "External Driver API Example";
+
 /// Public environment names are also exercised by the deployment contract tests.
 pub const OPTIONS: &[(&str, &str)] = &[
+    ("DRIVER_DEVICE_LABEL", DEFAULT_DEVICE_LABEL),
     ("DRIVER_CONFIGURATION_ORDER", "senders_first"),
     ("VIDEOIPATH_URL", ""),
     ("VIDEOIPATH_TOKEN", ""),
@@ -29,6 +32,7 @@ pub struct ConfigError(pub &'static str);
 
 /// Deliberately no `Debug`: deriving it would disclose the bearer credential.
 pub struct Config {
+    pub device_label: String,
     pub configuration_order: String,
     pub url: Option<Url>,
     pub token: String,
@@ -137,11 +141,16 @@ impl Config {
         if !["error", "warn", "info", "debug", "trace"].contains(&log_level.as_str()) {
             return Err(ConfigError("DRIVER_LOG_LEVEL"));
         }
+        let device_label = get("DRIVER_DEVICE_LABEL");
+        if device_label.is_empty() {
+            return Err(ConfigError("DRIVER_DEVICE_LABEL"));
+        }
         let configuration_order = get("DRIVER_CONFIGURATION_ORDER");
         if !["senders_first", "receivers_first", "all"].contains(&configuration_order.as_str()) {
             return Err(ConfigError("DRIVER_CONFIGURATION_ORDER"));
         }
         let config = Self {
+            device_label,
             configuration_order,
             url,
             token,

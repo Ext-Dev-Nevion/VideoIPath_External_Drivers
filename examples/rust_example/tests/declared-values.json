@@ -1,6 +1,8 @@
 {
   "description": "Values for one input at a time, with every other input valid. declared: whether driver-config.json accepts the value (checked by python3 -m unittest discover -s tools/tests). parser: whether Config::parse accepts it (checked by tests/declared_values.rs). See Drivers/RELEASING.md#prove-the-declaration-against-the-parser.",
   "cases": [
+    {"input": "deviceLabel", "value": "Rust Test Device 2", "declared": true, "parser": true},
+    {"input": "deviceLabel", "value": "", "declared": false, "parser": false},
     {"input": "videoipathUrl", "value": "wss://vip.example.test/x-driver/v1", "declared": true, "parser": true},
     {"input": "videoipathUrl", "value": "WSS://VIP.example.test/x-driver/v1", "declared": true, "parser": true},
     {"input": "videoipathUrl", "value": "wss://vip.example.test:8443/x-driver/v1", "declared": true, "parser": true},
