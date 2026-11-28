@@ -120,6 +120,17 @@ fn driverhub_declares_every_application_input_once() {
 }
 
 #[test]
+fn driverhub_probe_uses_the_default_image_command() {
+    let declaration: serde_json::Value =
+        serde_json::from_str(include_str!("../driver-config.json")).unwrap();
+    assert_eq!(
+        declaration["controlHealth"],
+        serde_json::json!({"port":8080,"path":"/control"})
+    );
+    assert!(include_str!("../Dockerfile").contains(r#"CMD ["driver", "--control-port", "8080"]"#));
+}
+
+#[test]
 fn delivery_keeps_build_context_and_identity_boundaries() {
     // These are regression guards on security boundaries, not a substitute for image inspection.
     let dockerfile = include_str!("../Dockerfile");

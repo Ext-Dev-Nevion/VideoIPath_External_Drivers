@@ -107,11 +107,11 @@ where
     run_events(
         socket,
         handler,
-        events,
+        (events, EventSafety::Checked(current)),
         healthy,
         limits,
         shutdown,
-        EventSafety::Checked(current),
+        || {},
     )
     .await
 }
@@ -131,14 +131,30 @@ pub async fn run_independent<S>(
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
+    run_independent_observed(socket, handler, events, healthy, limits, shutdown, || {}).await
+}
+
+/// Notify the supervisor as soon as a session ends, before draining its work and writer.
+pub async fn run_independent_observed<S>(
+    socket: WebSocketStream<S>,
+    handler: Handler,
+    events: mpsc::Receiver<Value>,
+    healthy: Arc<dyn Fn() -> bool + Send + Sync>,
+    limits: Limits,
+    shutdown: CancellationToken,
+    on_disconnect: impl FnOnce() + Send + 'static,
+) -> &'static str
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
     run_events(
         socket,
         handler,
-        events,
+        (events, EventSafety::Independent),
         healthy,
         limits,
         shutdown,
-        EventSafety::Independent,
+        on_disconnect,
     )
     .await
 }
@@ -151,11 +167,11 @@ enum EventSafety {
 async fn run_events<S>(
     socket: WebSocketStream<S>,
     handler: Handler,
-    mut events: mpsc::Receiver<Value>,
+    (mut events, safety): (mpsc::Receiver<Value>, EventSafety),
     healthy: Arc<dyn Fn() -> bool + Send + Sync>,
     limits: Limits,
     shutdown: CancellationToken,
-    safety: EventSafety,
+    on_disconnect: impl FnOnce() + Send,
 ) -> &'static str
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
@@ -302,6 +318,7 @@ where
             }
         }
     };
+    on_disconnect();
     work.abort_all();
     while work.join_next().await.is_some() {}
     writer_stop.cancel();

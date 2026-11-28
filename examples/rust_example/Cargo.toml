@@ -1,6 +1,6 @@
 [package]
 name = "rust-example"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.98"
 license = "GPL-3.0-only"
@@ -23,6 +23,7 @@ path = "examples/latency.rs"
 required-features = ["device-lab"]
 
 [dependencies]
+httparse = "1.10.1"
 tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "io-util", "fs", "signal"] }
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
 tokio-util = { version = "0.7.19", features = ["rt", "codec"] }

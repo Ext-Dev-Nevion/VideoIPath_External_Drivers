@@ -22,4 +22,4 @@ USER 10001:10001
 WORKDIR /var/lib/rust-example
 # Exec-form entrypoint preserves signal delivery through Compose's init process.
 ENTRYPOINT ["/usr/local/bin/rust-example"]
-CMD ["driver"]
+CMD ["driver", "--control-port", "8080"]
