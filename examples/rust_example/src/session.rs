@@ -201,6 +201,8 @@ where
                 break;
             }
         }
+        // Wake the dispatcher before close: the peer may leave the write buffer full.
+        stop.cancel();
         let _ = timeout(Duration::from_secs(1), sink.close()).await;
     });
     let mut work = JoinSet::new();
@@ -214,6 +216,7 @@ where
     let reason = loop {
         tokio::select! { biased;
             _=shutdown.cancelled()=>break "shutdown",
+            _=writer_stop.cancelled()=>break "writer unavailable",
             _=&mut writer=>break "writer unavailable",
             _=health_tick.tick()=> {
                 if !healthy() {break "device unavailable";}
