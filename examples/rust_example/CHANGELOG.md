@@ -1,6 +1,10 @@
 # Changelog
 
-## [0.5.0] — Unreleased
+## [0.6.0] — Unreleased
+
+- Set the optional `deviceLabel` input (`DRIVER_DEVICE_LABEL`) to change the root label advertised to VideoIPath after restart. Omitting it keeps `External Driver API Example`. The node UUID and module and port IDs are unchanged.
+
+## [0.5.0] — 2026-11-28
 
 - Declare the Driver Hub `GET /control` check on container port 8080. **Connected** reflects the current authenticated session and demo-device availability. Inventory approval still requires checking the node ID in VideoIPath. Existing instances need the new image and matching declaration to gain the check; no input migration is required.
 - Native `driver` and the supplied Compose deployment keep their existing local heartbeat and readiness commands. The image's default command additionally enables the HTTP listener for Driver Hub.

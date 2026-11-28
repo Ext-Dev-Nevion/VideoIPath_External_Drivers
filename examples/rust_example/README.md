@@ -135,6 +135,7 @@ The driver is the client of `wss://<virtual-ip>/x-driver/v1?node_id=<stable-uuid
 Preserve each request ID and successful response type. Unsupported/failed requests receive `error`; incoming `error` messages get no reply. Echo keepalives only while device contact is healthy, and keep slow device I/O from blocking them. The [transport walkthrough](docs/PROTOCOL.md#transport-and-envelope) and [session code](src/session.rs) show these rules.
 
 For containers, follow [OPERATIONS.md](OPERATIONS.md) and [.env.example](.env.example).
+To distinguish instances in VideoIPath, [set the advertised device label](deployment/DRIVERHUB.md#set-the-label-advertised-to-videoipath) and keep the same node UUID.
 Compose runs **one driver service**. Add vendor connection settings only when you
 replace DemoDevice. No prebuilt registry image is published. VideoIPath does not
 deploy this process, and an external driver is not an *external driverhost*.

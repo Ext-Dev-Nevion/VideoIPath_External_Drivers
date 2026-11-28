@@ -106,6 +106,11 @@ impl Registry {
     /// from stable slots or vendor identities, unique within each list. Labels can
     /// change; IDs must not shift when another element is inserted or removed.
     pub fn new() -> Self {
+        Self::with_device_label(crate::config::DEFAULT_DEVICE_LABEL)
+    }
+
+    /// Build the same catalog with an instance-specific root label.
+    pub fn with_device_label(device_label: &str) -> Self {
         let mut registry = Self {
             parameters: BTreeMap::new(),
             structure: Value::Null,
@@ -236,7 +241,7 @@ impl Registry {
         // protocol::media_state, whose accepted SDP subset is sample-specific.
         let transceiver = |id: &str, kind, format: Value, topology: bool| json!({"id":id,"label":id,"dynamic_values":registry.definitions(&Location::port("module-1",kind,id)),"topology_info":if topology {json!({"format_type":format,"format_id":null,"sdp_support":id=="tx-1" || id=="rx-1" || id=="rx-audio","sips":true,"interface_options":[{"module_id":"module-1","port_id":"net-main"},{"module_id":"module-1","port_id":"net-spare"},{"module_id":"module-2","port_id":"net-aux"}]})} else {Value::Null}});
         let alternate = transceiver("rx-alt", PortKind::Receiver, json!("Video"), true);
-        registry.structure = json!({"label":"External Driver API Example","version":env!("CARGO_PKG_VERSION"),"product_name":"SPEC-23 teaching device","configuration_order":"senders_first","dynamic_values":registry.definitions(&root),"resource_links":[{"type":"rx-tx","from":{"module_id":"module-1","port_id":"rx-1"},"to":{"module_id":"module-1","port_id":"tx-1"}}],"modules":[
+        registry.structure = json!({"label":device_label,"version":env!("CARGO_PKG_VERSION"),"product_name":"SPEC-23 teaching device","configuration_order":"senders_first","dynamic_values":registry.definitions(&root),"resource_links":[{"type":"rx-tx","from":{"module_id":"module-1","port_id":"rx-1"},"to":{"module_id":"module-1","port_id":"tx-1"}}],"modules":[
             {"id":"module-1","label":"Media module","dynamic_values":registry.definitions(&Location::module("module-1")),"senders":[transceiver("tx-1",PortKind::Sender,json!("Video"),true),transceiver("tx-audio",PortKind::Sender,json!("Audio"),true),transceiver("tx-asi",PortKind::Sender,json!("ASI"),true),transceiver("tx-anc",PortKind::Sender,json!("Ancillary"),true),transceiver("tx-unknown",PortKind::Sender,Value::Null,true),transceiver("tx-monitor",PortKind::Sender,Value::Null,false)],"receivers":[transceiver("rx-1",PortKind::Receiver,json!("Video"),true),transceiver("rx-audio",PortKind::Receiver,json!("Audio"),true)],"generic_ports":[{"id":"fan-1","label":"Fan","dynamic_values":registry.definitions(&Location::port("module-1",PortKind::Generic,"fan-1"))}],"network_interfaces":[{"type":"redundant_pair","interface_1":interface("module-1","net-main",json!("192.0.2.10")),"interface_2":interface("module-1","net-spare",json!("198.51.100.10"))}]},
             {"id":"module-2","label":"Auxiliary interfaces","dynamic_values":registry.definitions(&Location::module("module-2")),"senders":[],"receivers":[],"generic_ports":[],"network_interfaces":[interface("module-2","net-aux",Value::Null)]}
         ]});

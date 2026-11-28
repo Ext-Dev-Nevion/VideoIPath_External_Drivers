@@ -263,6 +263,7 @@ async fn wait_probe(address: std::net::SocketAddr, expected: u16) {
 async fn native_demo_tls_events_reconnect_and_restart() {
     timeout(Duration::from_secs(40), async {
         let (directory, mut command, listener, tls) = fixture().await;
+        command.env("DRIVER_DEVICE_LABEL", "Rust Test Device 2");
         let probe_socket = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let probe = probe_socket.local_addr().unwrap();
         command.args(["--control-port", &probe.port().to_string()]);
@@ -275,7 +276,8 @@ async fn native_demo_tls_events_reconnect_and_restart() {
         wait_probe(probe, 503).await;
         let mut backend = accept(&listener, &tls).await;
         wait_probe(probe, 200).await;
-        let structure = exchange(&mut backend, 1, "get_structure", json!({})).await;
+        let mut structure = exchange(&mut backend, 1, "get_structure", json!({})).await;
+        assert_eq!(structure["label"], "Rust Test Device 2");
         validate_structure(&structure).unwrap();
         assert_eq!(structure["version"], env!("CARGO_PKG_VERSION"));
         assert_eq!(structure["configuration_order"], "receivers_first");
@@ -320,7 +322,9 @@ async fn native_demo_tls_events_reconnect_and_restart() {
         assert!(!directory.path().join("state/heartbeat").exists());
         drop(backend);
 
-        // Reuse identity and directories, but in-memory values and alarms must reset.
+        // Remove the override: only the root label changes on the same node.
+        command.env_remove("DRIVER_DEVICE_LABEL");
+        structure["label"] = json!("External Driver API Example");
         let mut restarted = Process::spawn(&mut command, directory.path());
         let mut backend = accept(&listener, &tls).await;
         assert_eq!(exchange(&mut backend, 11, "get_structure", json!({})).await, structure);

@@ -55,10 +55,6 @@ fn complete_inventory_and_explicit_forwarding() {
         "application and deployment options must be documented exactly once"
     );
     for (key, default) in config::OPTIONS {
-        assert!(
-            COMPOSE.contains(&format!("      {key}: \"${{{key}:")),
-            "application option must be explicitly forwarded: {key}"
-        );
         if *key == "VIDEOIPATH_URL" {
             assert!(values[key].ends_with(".invalid/x-driver/v1"));
         } else {
@@ -67,12 +63,16 @@ fn complete_inventory_and_explicit_forwarding() {
                 "documented application default: {key}"
             );
         }
-        if !default.is_empty() {
-            assert!(
-                COMPOSE.contains(&format!("${{{key}:-{default}}}")),
-                "Compose default differs from the application: {key}"
-            );
-        }
+        let substitution = match (*key, *default) {
+            // Preserve explicit empty labels so the parser can reject them.
+            ("DRIVER_DEVICE_LABEL", _) => format!("-{default}}}"),
+            (_, "") => ":".to_owned(),
+            _ => format!(":-{default}}}"),
+        };
+        assert!(
+            COMPOSE.contains(&format!("      {key}: \"${{{key}{substitution}")),
+            "missing Compose forwarding or incorrect default: {key}"
+        );
     }
     for key in DEPLOYMENT {
         assert!(

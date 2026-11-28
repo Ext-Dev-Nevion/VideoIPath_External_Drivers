@@ -212,6 +212,18 @@ The simplest driver reads exactly these three variables. If the image reads them
 
 **Secrets.** For a `secret` input the operator never enters the value. They enter the name of a key (`^[A-Za-z_][A-Za-z0-9_]{0,127}$`) in the Nomad Variable `nomad/jobs/driverhub-<node UUID>`. Nomad renders the value into the declared environment variable or read-only file when the task starts. Read secrets from that variable or file at start-up, and never log them.
 
+### Device labels in VideoIPath (optional)
+
+The Hub display name identifies the instance in Driver Hub. The node UUID identifies the device across connections. The root `label` in the driver's `get_structure` response is the device name it advertises to VideoIPath. Editing the Hub display name does not change that response.
+
+If operators need to choose the advertised name, declare an ordinary optional, non-secret string input. For example, the Rust driver uses:
+
+```json
+{"name": "deviceLabel", "type": "string", "required": false, "minLength": 1, "default": "External Driver API Example", "env": "DRIVER_DEVICE_LABEL", "description": "Device label advertised to VideoIPath after restart. Changing it keeps the same node ID."}
+```
+
+Read the value at startup and use it for `get_structure.data.label`. Preserve your existing label when the input is omitted, including when that label comes from the physical device. Keep the node UUID and structure IDs stable across renames. `deviceLabel` and `DRIVER_DEVICE_LABEL` are example names; Driver Hub does not fill them from its display name. Document the label source and when a change takes effect.
+
 ### Declaration `schemaVersion` 2
 
 > **Driver Hub reads version 2. Older Driver Hub releases refuse it**, both in a published release and when building from source. If sites you support may still run an older Driver Hub, keep a version 1 release available for them. Move a driver to version 2 only in a **new** driver version: never change the assets of an existing one. The [shared fixtures](schemas/tests/) define the rules and reason codes that this repository and Driver Hub both apply; change them only together.

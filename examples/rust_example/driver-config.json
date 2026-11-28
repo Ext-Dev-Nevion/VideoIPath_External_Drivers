@@ -6,6 +6,7 @@
      "url": {"schemes": ["wss"], "path": "/x-driver/v1", "allowCredentials": false, "allowQuery": false, "allowFragment": false}},
     {"name": "videoipathToken", "type": "string", "required": true, "secret": true, "minLength": 1, "env": "VIDEOIPATH_TOKEN", "description": "Reference to the deployment's bearer credential. Supply its value literally at runtime."},
     {"name": "nodeId", "type": "string", "required": true, "minLength": 1, "env": "VIDEOIPATH_NODE_ID", "description": "Stable non-placeholder UUID for this instance; preserve across hosts and upgrades."},
+    {"name": "deviceLabel", "type": "string", "required": false, "minLength": 1, "default": "External Driver API Example", "env": "DRIVER_DEVICE_LABEL", "description": "Device label advertised to VideoIPath after restart. Changing it keeps the same node ID."},
     {"name": "caBundle", "type": "string", "required": false, "env": "VIDEOIPATH_CA_BUNDLE", "description": "Absolute container path to a readable public CA bundle. Omit to use system trust."},
     {"name": "stateDirectory", "type": "string", "required": false, "default": "/var/lib/rust-example", "env": "DRIVER_STATE_DIRECTORY"},
     {"name": "lockDirectory", "type": "string", "required": false, "default": "/var/lock/videoipath-drivers", "env": "DRIVER_LOCK_DIRECTORY"},
