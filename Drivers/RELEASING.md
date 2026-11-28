@@ -327,6 +327,43 @@ Driver Hub can build a driver itself, without a release. It builds `https://gith
 - `<directory>/driver-config.json` at that commit is used, unless the operator supplies one.
 - The result becomes version `0.0.0-local.<uuid>` of the chosen `driverId`.
 
+### Using a VideoIPath site’s private CA with DriverHub
+
+When a VideoIPath site presents a certificate issued by its own private CA, Driver Hub can supply that site's public CA to the driver. A release opts in to this; nothing happens unless the driver and its declaration both support it. The [Rust example](../examples/rust_example/README.md) `rust-example:0.4.0` is the worked example.
+
+**SPEC-23 versus this convention.** SPEC-23 defines the secure WebSocket connection to VideoIPath. It does not define `VIDEOIPATH_CA_BUNDLE` and does not prescribe how trusted CAs are supplied. `VIDEOIPATH_CA_BUNDLE` is a Driver Hub convention that a release can opt in to.
+
+The opt-in has two parts. Neither is sufficient on its own: code without the declaration never receives a bundle, and a declaration without the code makes Driver Hub supply a file the driver ignores, so the TLS handshake fails.
+
+**1. Driver code.**
+
+- If `VIDEOIPATH_CA_BUNDLE` is set, treat its value as the path to a readable public CA PEM bundle and use it to configure the TLS client that connects to VideoIPath.
+- Keep certificate-chain and hostname/IP verification enabled. The bundle changes which roots are trusted, not whether the server is verified.
+- If the file is unreadable, contains no certificates or is otherwise invalid, report a configuration error and do not connect. Never fall back to insecure TLS or to skipping verification.
+- If the variable is unset, keep the driver's normal verified TLS behavior.
+
+In `rust-example:0.4.0`, [config.rs](../examples/rust_example/src/config.rs) rejects a value that is not an absolute path to a file, and [tls.rs](../examples/rust_example/src/tls.rs) loads the PEM certificates into an otherwise empty `rustls` root store; an unreadable file, a parse error or an empty bundle is a `ConfigError`. Without the variable it loads the system trust store. `rustls` always verifies the chain and the host name or IP address in `VIDEOIPATH_URL`; the example has no option to disable that.
+
+**2. Release metadata.** Declare the path as an optional, non-secret `string` input in `driver-config.json`, inside the `inputs` array:
+
+```json
+{
+  "name": "caBundle",
+  "type": "string",
+  "required": false,
+  "env": "VIDEOIPATH_CA_BUNDLE",
+  "description": "Path to a readable public CA PEM bundle for the VideoIPath TLS connection. Omit to use the runtime's normal trust store."
+}
+```
+
+Give it no `default` and do not mark it `secret`: the value is a path, and the bundle holds only public certificates. The [rust-example declaration](../examples/rust_example/driver-config.json) uses this binding with its own description.
+
+**What the operator sees.** When the operator selects a site connection with a custom CA in the Driver Hub wizard, Driver Hub selects that site's public CA, and Nomad renders it as a read-only file inside the allocation. `VIDEOIPATH_CA_BUNDLE` then contains the allocation-local path to that file, not the PEM contents and not a path on the manager host. As a developer you do not hard-code a path, bundle a site certificate in the image, or integrate with Nomad.
+
+A rescheduled allocation receives the same CA snapshot. After the site's CA is rotated, an explicit deployment update picks up the new bundle; running instances keep the snapshot they started with.
+
+**Compatibility.** A driver can conform to SPEC-23 without supporting this Driver Hub feature. If the selected site requires custom trust and the release does not declare a compatible input, Driver Hub rejects the deployment before assigning a token.
+
 ### Driver Hub checklist
 
 A driver is fully supported by Driver Hub when all of these hold. `python3 tools/validate-driver.py directory Drivers/<Vendor>/<Driver>` checks the directory name, the `Dockerfile`'s presence and the declaration; the rest needs a review or a test run.
