@@ -30,6 +30,7 @@ Point to the Compose example in this directory. Document each relevant option, i
 ## Running a packaged release (omit for source-only drivers)
 
 - Give the stable driver ID, release tag, supported host platforms, required runtime versions and the offline start command. Refer to the tested setup above.
+- Optionally declare the driver's primary language as `implementationLanguage` in the release manifest. For generated manifests, see [Primary implementation language](RELEASING.md#primary-implementation-language-optional) for the source declaration. Omit it if there is no clear primary language.
 - Link to `driver-config.json`. Explain where the operator obtains each required input, including credential references, the VideoIPath address, and the stable `node_id` for this device. List any site-supplied files, mounts, permissions, ports and local services that must exist before startup. Use placeholders only.
 - Explain which settings and state must survive an upgrade or host replacement, how to back them up and restore them, and when a state or configuration change prevents downgrade. Identify version-specific steps in the bundled release notes.
 - Explain how to check process health, VideoIPath registration/approval and one documented device capability after deployment.

@@ -42,6 +42,14 @@
     {"rule": "displayName", "valid": false, "at": "/displayName", "patch": {"displayName": ""}},
     {"rule": "displayName", "valid": false, "at": "/", "patch": {"displayName": null}},
 
+    {"rule": "implementationLanguage", "valid": true, "note": "older release with no declaration"},
+    {"rule": "implementationLanguage", "valid": true, "patch": {"implementationLanguage": "rust"}},
+    {"rule": "implementationLanguage", "valid": true, "patch": {"implementationLanguage": "kotlin"}},
+    {"rule": "implementationLanguage", "valid": false, "at": "/implementationLanguage", "patch": {"implementationLanguage": ""}},
+    {"rule": "implementationLanguage", "valid": false, "at": "/implementationLanguage", "patch": {"implementationLanguage": "Rust"}},
+    {"rule": "implementationLanguage", "valid": false, "at": "/implementationLanguage", "patch": {"implementationLanguage": "go\n"}},
+    {"rule": "implementationLanguage", "valid": false, "at": "/implementationLanguage", "patch": {"implementationLanguage": 42}},
+
     {"rule": "origin", "valid": true, "patch": {"origin": "maintainer"}},
     {"rule": "origin", "valid": false, "at": "/origin", "patch": {"origin": "customer"}},
 

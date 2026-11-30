@@ -9,6 +9,12 @@
     "schemaVersion": { "const": 1 },
     "driverId": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
     "displayName": { "type": "string", "minLength": 1 },
+    "implementationLanguage": {
+      "description": "Primary language of this release's driver implementation. Absent means not declared.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "not": { "pattern": "\\s" }
+    },
     "version": {
       "type": "string",
       "description": "Semantic Versioning 2.0.0, without the tag's leading v. 0.0.0-local.* is reserved for Driver Hub's own builds.",

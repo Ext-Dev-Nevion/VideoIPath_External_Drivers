@@ -11,6 +11,7 @@ import ipaddress
 import json
 from pathlib import Path, PurePosixPath
 import re
+import subprocess
 import tarfile
 import tempfile
 
@@ -315,6 +316,31 @@ def release_errors(record, tag=None):
             if record.get("version") != match.group(2):
                 errors.append(("/version", "differs from the tag"))
     return errors
+
+
+def read_release_metadata(repo, commit, directory):
+    """Read optional maintainer fields from the same Git tree as the release assets."""
+    tree = f"{commit}:{directory}"
+    name = "driver-release-metadata.json"
+    if not subprocess.check_output(["git", "ls-tree", "--name-only", tree, "--", name], cwd=repo):
+        return {}
+    data = subprocess.check_output(["git", "show", f"{tree}/{name}"], cwd=repo)
+    try:
+        metadata = json.loads(data)
+    except (ValueError, UnicodeError) as error:
+        raise ContractError([("/", f"invalid JSON in {name}")]) from error
+
+    # Allow only author-supplied fields, never computed values such as image digests.
+    release = _validator("driver-release")
+    schema = {
+        "type": "object",
+        "properties": {"implementationLanguage": release.schema["properties"]["implementationLanguage"]},
+        "additionalProperties": False,
+    }
+    errors = [(pointer(*e.path), e.message) for e in release.evolve(schema=schema).iter_errors(metadata)]
+    if errors:
+        raise ContractError(errors)
+    return metadata
 
 
 def is_prerelease(version):

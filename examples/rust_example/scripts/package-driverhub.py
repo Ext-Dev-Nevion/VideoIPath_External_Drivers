@@ -81,6 +81,7 @@ def build(output):
         raise FileExistsError(f"choose a new output directory: {output}")
     # Fail before the (slow) image build. These exact bytes are shipped and hashed below.
     enforce("driver-config.json", contract.check_config, json.loads(declaration))
+    metadata = enforce("driver-release-metadata.json", contract.read_release_metadata, ROOT, commit, SOURCE)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         scratch = Path(temp)
@@ -121,6 +122,7 @@ def build(output):
 
         record = {
             "schemaVersion": 1, "driverId": "rust-example", "displayName": "Rust API teaching example",
+            **metadata,
             "version": version, "source": {"commit": commit, "directory": SOURCE},
             "configuration": {"file": "driver-config.json", "sha256": hashlib.sha256(declaration).hexdigest()},
             "image": {"digest": digest, "platforms": [PLATFORM], "archive": archive.name,

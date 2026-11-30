@@ -24,6 +24,7 @@ Example `driver-release.json` (illustrative hashes):
   "schemaVersion": 1,
   "driverId": "exampleco-meter",
   "displayName": "ExampleCo Meter",
+  "implementationLanguage": "go",
   "version": "1.4.0",
   "source": {
     "commit": "0123456789abcdef0123456789abcdef01234567",
@@ -46,7 +47,21 @@ Example `driver-release.json` (illustrative hashes):
 }
 ```
 
-File checksums are SHA-256 of the **downloaded bytes**, including compression. `image.digest` is the descriptor digest of the released manifest or index inside the layout, not the hash of the tarball, wrapper `index.json`, Docker image ID, or local tag. `platforms` lists runnable OCI `os/architecture[/variant]` combinations. Both JSON files use UTF-8 and must validate against their respective v1 schemas. Bundle the schemas with the consumer for offline validation.
+File checksums are SHA-256 of the **downloaded bytes**, including compression. `image.digest` is the descriptor digest of the released manifest or index inside the layout, not the hash of the tarball, wrapper `index.json`, Docker image ID, or local tag. `platforms` lists runnable OCI `os/architecture[/variant]` combinations. Both JSON files use UTF-8. Validate the release record against release schema v1 and the input declaration against its declared config schema (v1 or v2). Bundle the schemas with the consumer for offline validation.
+
+### Primary implementation language (optional)
+
+`implementationLanguage` describes the driver itself for this release. A Go driver packaged with Python scripts declares `go`. For a mixed-language driver, choose the primary language or omit the field if there is no clear choice. **Absent means not declared.** Consumers can read this field directly from `driver-release.json`.
+
+Use a lowercase identifier starting with an ASCII letter, followed by lowercase letters or digits, with optional hyphens between groups (for example `rust`, `go`, `python`, or `objective-c`). There is no list of approved languages.
+
+If you write the release record directly, set the field there. If your packager generates the record, commit an optional `driver-release-metadata.json` beside the driver's `driver-config.json`:
+
+```json
+{"implementationLanguage": "go"}
+```
+
+When assembling the record, copy the field from that file at the **release commit**. A missing file or `{}` contributes no field. Python packagers can use `driverhub_contract.read_release_metadata(repo, commit, directory)` from `tools/`, as the [Rust example packager](../examples/rust_example/scripts/package-driverhub.py) does. This source file is not a fifth release asset.
 
 ## Declare what the image reads
 

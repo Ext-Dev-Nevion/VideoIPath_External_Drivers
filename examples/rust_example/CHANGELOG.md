@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.6.2] — Unreleased
+
+- The release manifest declares `rust` as the driver's implementation language. No settings migration is needed.
+
 ## [0.6.1] — 2026-11-30
 
 - The `Demo signal absent` warning now says “Example alarm: timer-generated warning.” Its ID, severity and timer behavior are unchanged.

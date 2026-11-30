@@ -5,13 +5,16 @@
 
 import gzip
 import hashlib
+import importlib
 import io
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import driverhub_contract as contract  # noqa: E402
@@ -47,8 +50,8 @@ class Layout:
             manifests.append({**self.image(os, architecture), "platform": {"os": os, "architecture": architecture}})
         return self.blob({"schemaVersion": 2, "mediaType": INDEX, "manifests": manifests}, INDEX)
 
-    def write(self, path, root):
-        with tarfile.open(path, "w:gz") as archive:
+    def write(self, path, root, mode="w:gz"):
+        with tarfile.open(path, mode) as archive:
             def add(name, data):
                 member = tarfile.TarInfo(name)
                 member.size = len(data)
@@ -202,6 +205,85 @@ class ReleaseDirectory(unittest.TestCase):
     def test_tag(self):
         with self.assertRaises(contract.ContractError):
             self.check("drivers/exampleco-meter/v1.0.1")
+
+
+class PackageRelease(unittest.TestCase):
+    def setUp(self):
+        scripts = contract.ROOT / "examples/rust_example/scripts"
+        with patch.object(sys, "path", [str(scripts), *sys.path]):
+            self.packager = importlib.import_module("package-driverhub")
+        self.repo = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.git("init", "-q")
+        self.driver = self.repo / self.packager.SOURCE
+        self.driver.mkdir(parents=True)
+        (self.repo / "LICENSE").touch()
+        for name in ("Dockerfile", "Cargo.lock", ".dockerignore", "src/main.rs", "deployment/DRIVERHUB.md",
+                     "CHANGELOG.md", "compose.yaml", ".env.example", "THIRD_PARTY.md"):
+            path = self.driver / name
+            path.parent.mkdir(exist_ok=True)
+            path.touch()
+        (self.driver / "Cargo.toml").write_text('[package]\nversion = "1.0.0"\n')
+        (self.driver / "driver-config.json").write_text('{"schemaVersion":1,"inputs":[]}')
+        self.metadata = self.driver / "driver-release-metadata.json"
+        self.output = self.repo / "release"
+        self.enterContext(patch.object(self.packager, "ROOT", self.repo))
+        self.enterContext(patch.object(self.packager, "add_distribution"))
+        # Substitute only the external image build and distribution downloads.
+        process = self.enterContext(patch.object(self.packager, "subprocess", wraps=subprocess))
+        process.run.side_effect = self.build_image
+
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.repo).decode().strip()
+
+    def commit(self):
+        self.git("add", ".")
+        self.git("-c", "user.email=tests@example.org", "-c", "user.name=Tests", "commit", "-qm", "fixture")
+        return self.git("rev-parse", "HEAD")
+
+    def build_image(self, command, *, cwd, input, check):
+        self.assertEqual(command[:3], ["docker", "buildx", "build"])
+        layout = Layout()
+        layout.write(cwd / "image.tar", layout.image(), mode="w")
+
+    def package(self):
+        self.commit()
+        # The release declaration must come from the commit, even in a dirty tree.
+        self.metadata.write_text('{"implementationLanguage":"wrong"}')
+        self.packager.build(self.output)
+        return json.loads((self.output / "driver-release.json").read_bytes())
+
+    def test_example_declares_rust(self):
+        source = contract.ROOT / self.packager.SOURCE / self.metadata.name
+        self.metadata.write_bytes(source.read_bytes())
+        self.assertEqual(self.package()["implementationLanguage"], "rust")
+
+    def test_no_declaration(self):
+        self.assertNotIn("implementationLanguage", self.package())
+
+    def test_empty_metadata(self):
+        self.metadata.write_text("{}")
+        self.assertNotIn("implementationLanguage", self.package())
+
+    def test_other_language(self):
+        self.metadata.write_text('{"implementationLanguage":"kotlin"}')
+        self.assertEqual(self.package()["implementationLanguage"], "kotlin")
+
+    def test_invalid_metadata_stops_packaging(self):
+        for value in ("", None, 42, "Rust"):
+            with self.subTest(value=value):
+                self.metadata.write_text(json.dumps({"implementationLanguage": value}))
+                with patch("sys.stderr", new_callable=io.StringIO) as errors, self.assertRaises(SystemExit):
+                    self.package()
+                self.assertIn("/implementationLanguage", errors.getvalue())
+                self.assertFalse(self.output.exists())
+
+    def test_contributed_driver_needs_no_cargo_manifest(self):
+        directory = "Drivers/ExampleCo/Meter"
+        driver = self.repo / directory
+        driver.mkdir(parents=True)
+        (driver / self.metadata.name).write_text('{"implementationLanguage":"go"}')
+        self.assertEqual(contract.read_release_metadata(self.repo, self.commit(), directory),
+                         {"implementationLanguage": "go"})
 
 
 class Versions(unittest.TestCase):
