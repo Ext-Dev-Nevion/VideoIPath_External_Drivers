@@ -125,6 +125,8 @@ def config_errors(document):
     if errors:
         # Cross-field rules assume the structure is valid; report structure first.
         return errors
+    if "deviceHealth" in document and document["deviceHealth"] == document.get("controlHealth"):
+        errors.append(("/deviceHealth", "deviceHealth and controlHealth must use distinct endpoints"))
     inputs = document["inputs"]
     by_name = {}
     bindings = {}

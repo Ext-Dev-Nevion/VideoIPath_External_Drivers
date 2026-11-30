@@ -16,6 +16,8 @@ API without hardware, a second service or another protocol. Replace its methods
 with your device's HTTP, TCP, serial or SDK operations. The example is a source
 reference, not a framework you must adopt wholesale.
 
+`DemoDevice` has no physical device to contact, so this example does not declare a Driver Hub **Device connection** check. When replacing it with a real adapter, you can implement [`deviceHealth`](../../Drivers/RELEASING.md#device-connection-devicehealth) using that adapter's own exchange or session state.
+
 > [!IMPORTANT]
 > Source, tests and Docker Compose are implemented and locally tested. This example has **not been commissioned against a VideoIPath release or physical device**. Its local models are not an official schema; validate your driver against your intended release and firmware. Exact evidence and limitations are in [VALIDATION.md](VALIDATION.md) and the [coverage ledger](docs/COVERAGE.md).
 

@@ -9,6 +9,11 @@
     ]
   },
   "cases": [
+    {"rule": "deviceHealth", "valid": true, "note": "v1 device-only check", "patch": {"schemaVersion": 1, "inputs": [], "deviceHealth": {"port": 8080, "path": "/device"}}},
+    {"rule": "deviceHealth", "valid": true, "note": "two independent checks on one port", "patch": {"controlHealth": {"port": 8080, "path": "/control"}, "deviceHealth": {"port": 8080, "path": "/device"}}},
+    {"rule": "deviceHealth", "valid": false, "at": "/deviceHealth", "note": "same endpoint", "patch": {"controlHealth": {"port": 8080, "path": "/control"}, "deviceHealth": {"port": 8080, "path": "/control"}}},
+    {"rule": "deviceHealth", "valid": false, "at": "/deviceHealth/path", "patch": {"deviceHealth": {"port": 8080, "path": "device"}}},
+    {"rule": "deviceHealth", "valid": false, "at": "/deviceHealth/port", "patch": {"deviceHealth": {"port": 0, "path": "/device"}}},
     {"rule": "schemaVersion", "valid": true, "note": "base document"},
     {"rule": "schemaVersion", "valid": true, "note": "v1 declarations stay valid", "patch": {"schemaVersion": 1, "inputs": [{"name": "host", "type": "string", "required": true, "env": "HOST"}]}},
     {"rule": "schemaVersion", "valid": false, "at": "/inputs/0", "note": "v1 refuses url and enum", "patch": {"schemaVersion": 1}},

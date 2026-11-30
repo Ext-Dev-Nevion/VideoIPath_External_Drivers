@@ -184,7 +184,7 @@ Driver Hub ignores `deploymentBundle`; it is this repository's convention for ma
 
 ### Declaration (`driver-config.json`)
 
-The top level has `schemaVersion` 1 (or [2](#declaration-schemaversion-2), below), `inputs` (an array), and optionally `controlHealth`, `nodeIdInput` and `videoIPathInputs`. Driver Hub refuses anything else. Each input:
+The top level has `schemaVersion` 1 (or [2](#declaration-schemaversion-2), below), `inputs` (an array), and optionally `controlHealth`, [`deviceHealth`](#device-connection-devicehealth), `nodeIdInput` and `videoIPathInputs`. Each input:
 
 | Field | Rule |
 | --- | --- |
@@ -309,7 +309,7 @@ The Rust example's [declared-values.json](../examples/rust_example/tests/declare
 - **Stopping.** Driver Hub stops every driver task with SIGTERM and kills it 5 seconds later (`kill_signal = "SIGTERM"`, `kill_timeout = "5s"`). Handle SIGINT the same way. Close the VideoIPath session and release the device well within those 5 seconds. Nomad's Docker driver starts no init process by default, so the driver may run as PID 1 and must install its own signal handlers.
 - **Resources.** Fixed at 500 MHz CPU and 256 MiB memory.
 - **Fresh containers.** Every restart, update or move starts a fresh container. No volume is mounted except declared `file` inputs, so nothing written inside the container survives. Rebuild state from VideoIPath and the device.
-- **Network.** Outbound connections only (VideoIPath and the device), apart from the `controlHealth` port. The image's default `ENTRYPOINT`/`CMD` must start the driver.
+- **Network.** Outbound connections only (VideoIPath and the device), apart from the declared HTTP health endpoints. The image's default `ENTRYPOINT`/`CMD` must start the driver.
 - **File system.** The container may run with a read-only root file system. Anything the driver writes must go to a path that works without a volume, such as a directory the image owns or a temporary file system. The image should not run as root.
 
 ### Monitoring (`controlHealth`)
@@ -319,9 +319,26 @@ Declare `"controlHealth": {"port": <1-65535>, "path": "<path>"}` to let Driver H
 - Driver Hub registers a Nomad HTTP check named `driver-communication`. It sends `GET <path>` to the port every 10 seconds, with a 2-second timeout. Listen on that port on all interfaces inside the container, over plain HTTP; Driver Hub maps a host port to it.
 - Answer 2xx only while the authenticated VideoIPath session is established **and** communication with the device works. Driver Hub then shows "driver reports connected". Otherwise answer non-2xx. A live process alone is not enough.
 - A result older than 30 seconds, or no single current instance, counts as unknown. Without `controlHealth`, communication shows as *not observable*; the driver is still deployable.
-- Driver Hub never reports VideoIPath approval as verified.
+- Neither health endpoint establishes VideoIPath Inventory membership or topology placement.
 - The endpoint must not expose secrets, issue device commands or require authentication.
 - Driver Hub always checks the declared port. If an input makes the port configurable, its `default` must be the declared port; fixing it with equal `minimum` and `maximum` prevents a mismatch.
+
+### Device connection (`deviceHealth`)
+
+If the driver can tell whether it has contact with the device, it can report that to Driver Hub's **Device connection** column. This is optional in both declaration versions and supported by Driver Hub since v0.1.0. Omit it for simulated devices or protocols with no feedback. A release without it remains deployable and shows **Not supported by this release**.
+
+Declare the endpoint in `driver-config.json`, for example `"deviceHealth": {"port": 8080, "path": "/device"}`. It works with or without `controlHealth`. Both use the same port and path rules; if they share a port, give them different paths. Listen on all interfaces inside the container. Nomad sends a plain HTTP `GET` every 10 seconds with a 2-second timeout. The handler needs no authentication and must not send device commands.
+
+Report what the **device protocol** tells the driver: for example, a recent successful status read, an acknowledged exchange, or loss of an established session. Use the device's normal polling or session state and document when it expires. Losing the VideoIPath session alone must not change this result.
+
+| Device evidence | Endpoint response | Driver Hub displays |
+| --- | --- | --- |
+| Contact confirmed | HTTP `200` (Nomad discards the body) | Connected |
+| Contact confirmed, with details | HTTP `203` with `{"state":"connected","lastExchangeAt":"2026-11-30T10:15:00Z"}` | Connected |
+| Driver confirmed loss of contact | HTTP `503` with `{"state":"disconnected","detail":"Device session closed"}` | Disconnected |
+| No evidence yet, for example during startup | HTTP `503` with an empty body | No recent result |
+
+The `203` and explicit `503` JSON bodies may include `lastExchangeAt` (RFC 3339 time of the last successful device exchange) and a short operator-facing `detail`. Keep the body within 2 KiB and free of secrets. A failed HTTP probe, malformed report, result at least 30 seconds old, or absence of a single current running allocation gives Hub no usable device result. To verify independence, interrupt only the VideoIPath connection: if device reads still succeed, **Device connection** should stay **Connected** while the **Combined driver check** fails.
 
 ### Updates and rollback
 
@@ -387,10 +404,11 @@ A driver is fully supported by Driver Hub when all of these hold. `python3 tools
 - [ ] Secrets are declared `secret: true` without a default, read from their variable or file at start-up, and never logged.
 - [ ] The image's default `ENTRYPOINT`/`CMD` starts the driver, as a non-root user.
 - [ ] The driver works in a fresh container with no volume and a read-only root file system, within 500 MHz CPU and 256 MiB memory, and rebuilds its state from VideoIPath and the device.
-- [ ] It makes outbound connections only, apart from the `controlHealth` port.
+- [ ] It makes outbound connections only, apart from declared HTTP health endpoints.
 - [ ] It tolerates being replaced by, and replacing, another instance with the same node ID.
 - [ ] SIGTERM and SIGINT close the VideoIPath session and release the device, and the process exits well within 5 seconds, also when it runs as PID 1.
 - [ ] Recommended: `controlHealth` is declared. The endpoint answers plain HTTP `GET` on all interfaces within 2 seconds, and answers 2xx only while the VideoIPath session is authenticated and the device is reachable. It needs no authentication, exposes no secrets and issues no device commands.
+- [ ] If the release declares `deviceHealth`, its response reflects device-protocol contact independently of the VideoIPath session. The README describes the evidence for contact, loss of contact and no result.
 - [ ] A new version keeps input names and bindings, and adds new inputs as optional with defaults where possible.
 - [ ] Every string input that accepts only some URLs or some words declares `url` or `enum` ([`schemaVersion` 2](#declaration-schemaversion-2)), and `tests/declared-values.json` shows that the declaration agrees with the parser.
 - [ ] For a release: the tag is `drivers/<driverId>/v<version>`, all four assets are on the same release, which is created as a draft first, and `python3 tools/validate-driver.py release <assets-directory> --tag <tag>` passes.

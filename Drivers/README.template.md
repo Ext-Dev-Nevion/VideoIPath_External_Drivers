@@ -52,6 +52,7 @@ State whether the driver meets the [Driver Hub checklist](https://github.com/Vid
 - **Site prerequisites:** what must be true at the site for valid values to work, and which the declaration cannot check: DNS names that must resolve, the CA that must be trusted (and how to supply it), listeners that must be reachable from the Nomad clients, firewall openings. Keep these apart from the accepted values above: a value can be valid and still fail at a site that lacks a prerequisite.
 
 - **Health endpoint:** the declared `controlHealth` port and path, and exactly when it answers 2xx (only while the VideoIPath session is authenticated and the device is reachable). If there is none, say so: Driver Hub then shows communication as not observable.
+- **Device connection (optional):** if the release declares [`deviceHealth`](RELEASING.md#device-connection-devicehealth), give its port and path, what device exchange proves contact, and when the driver reports loss or has no usable result. If omitted, explain why (for example, the protocol provides no acknowledgement).
 - **Runtime:** anything the driver writes and where (no volume survives a restart), how it rebuilds state from VideoIPath and the device, and how long its shutdown takes after SIGTERM (Driver Hub kills it after 5 seconds).
 
 ## Verification

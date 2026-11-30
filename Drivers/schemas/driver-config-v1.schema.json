@@ -9,14 +9,12 @@
     "schemaVersion": { "const": 1 },
     "inputs": { "type": "array", "items": { "$ref": "#/$defs/input" } },
     "controlHealth": {
-      "description": "HTTP endpoint Driver Hub polls as the driver-communication check. 2xx means the authenticated VideoIPath session is established.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["port", "path"],
-      "properties": {
-        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
-        "path": { "type": "string", "pattern": "^(?!.*//)/[A-Za-z0-9_/-]*$" }
-      }
+      "description": "Combined driver check: both the authenticated VideoIPath session and device communication are working.",
+      "$ref": "#/$defs/healthEndpoint"
+    },
+    "deviceHealth": {
+      "description": "Optional read-only HTTP endpoint reporting the driver's contact with the device, independently of VideoIPath.",
+      "$ref": "#/$defs/healthEndpoint"
     },
     "nodeIdInput": {
       "description": "Input that carries the node ID when it is not bound to VIDEOIPATH_NODE_ID. Must name a non-secret string input without a default.",
@@ -33,6 +31,15 @@
     }
   },
   "$defs": {
+    "healthEndpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["port", "path"],
+      "properties": {
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "path": { "type": "string", "pattern": "^(?!.*//)/[A-Za-z0-9_/-]*$" }
+      }
+    },
     "inputName": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$" },
     "input": {
       "type": "object",
