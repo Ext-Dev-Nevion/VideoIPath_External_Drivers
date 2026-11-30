@@ -1,8 +1,9 @@
 # Changelog
 
-## [0.6.2] — Unreleased
+## [0.6.2] — 2026-11-30
 
 - The release manifest declares `rust` as the driver's implementation language. No settings migration is needed.
+- To upgrade or roll back, keep the previous package and site settings. Stop the current instance and start the target version with the same node UUID and credential references. Reapply any desired in-memory demo state after restart.
 
 ## [0.6.1] — 2026-11-30
 
