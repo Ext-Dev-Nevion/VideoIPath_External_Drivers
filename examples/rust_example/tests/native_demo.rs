@@ -297,7 +297,7 @@ async fn native_demo_tls_events_reconnect_and_restart() {
         // The fixed ten-second teaching clock is independent of backend writes.
         // Strict frame consumption also catches any delayed duplicate level event.
         let alarm = json!({"id":"Demo signal absent","location":null,
-            "details":"Teaching clock input; not a physical fault","severity":"warning","service_affecting":false});
+            "details":"Example alarm: timer-generated warning.","severity":"warning","service_affecting":false});
         timeout(Duration::from_secs(12), async {
             assert_eq!(receive(&mut backend).await, changed(json!({"signal_present":false})));
             assert_eq!(receive(&mut backend).await,

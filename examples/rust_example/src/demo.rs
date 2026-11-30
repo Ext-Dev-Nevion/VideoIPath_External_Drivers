@@ -76,7 +76,7 @@ impl DemoDevice {
             let alarm = Alarm {
                 id: "Demo signal absent".into(),
                 location: Location::root(),
-                details: "Teaching clock input; not a physical fault".into(),
+                details: "Example alarm: timer-generated warning.".into(),
                 severity: Severity::Warning,
                 service_affecting: false,
             };

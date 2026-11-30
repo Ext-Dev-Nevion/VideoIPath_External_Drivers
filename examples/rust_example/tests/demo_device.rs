@@ -310,7 +310,7 @@ async fn deterministic_ticks_raise_clear_and_refresh_full_alarm_snapshots() {
             assert_eq!(
                 event["data"],
                 json!({"id":"Demo signal absent","location":null,
-                "details":"Teaching clock input; not a physical fault","severity":"warning","service_affecting":false})
+                "details":"Example alarm: timer-generated warning.","severity":"warning","service_affecting":false})
             );
             assert_eq!(poll.response["data"], json!([event["data"]]));
         }
