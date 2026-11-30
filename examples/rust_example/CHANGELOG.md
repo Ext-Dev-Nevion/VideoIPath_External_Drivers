@@ -1,6 +1,11 @@
 # Changelog
 
-## [0.6.0] — Unreleased
+## [0.6.1] — 2026-11-30
+
+- The `Demo signal absent` warning now says “Example alarm: timer-generated warning.” Its ID, severity and timer behavior are unchanged.
+- To upgrade from 0.6.0, retain the previous package and site settings, then replace the image and deployment files using the same node UUID. No input migration is needed. To roll back, stop 0.6.1 and start 0.6.0 with the saved settings. Reapply any desired in-memory demo state after restart.
+
+## [0.6.0] — 2026-11-29
 
 - Set the optional `deviceLabel` input (`DRIVER_DEVICE_LABEL`) to change the root label advertised to VideoIPath after restart. Omitting it keeps `External Driver API Example`. The node UUID and module and port IDs are unchanged.
 
