@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 2,
+  "controlHealth": {"port": 8080, "path": "/control"},
+  "deviceHealth": {"port": 8080, "path": "/device"},
+  "inputs": [
+    {"name": "logLevel", "type": "string", "required": false, "default": "info", "env": "DRIVER_LOG_LEVEL", "enum": ["debug", "info", "warning", "error"], "description": "Minimum stderr log severity. Use debug to trace Panel requests, Videohub ACKs and readbacks. Changes take effect on restart."},
+    {"name": "deviceHost", "type": "string", "required": true, "minLength": 1, "env": "VIDEOHUB_HOST", "description": "Management hostname or IP address of one physical Videohub."},
+    {"name": "devicePort", "type": "integer", "required": false, "default": 9990, "minimum": 1, "maximum": 65535, "env": "VIDEOHUB_PORT"},
+    {"name": "videoipathUrl", "type": "string", "required": true, "env": "VIDEOIPATH_URL", "url": {"schemes": ["wss"], "path": "/x-driver/v1", "allowCredentials": false, "allowQuery": false, "allowFragment": false}},
+    {"name": "videoipathToken", "type": "string", "required": true, "secret": true, "env": "VIDEOIPATH_TOKEN"},
+    {"name": "nodeId", "type": "string", "required": true, "minLength": 1, "env": "VIDEOIPATH_NODE_ID", "description": "Stable UUID supplied by Driver Hub for this device."},
+    {"name": "caBundle", "type": "string", "required": false, "env": "VIDEOIPATH_CA_BUNDLE", "description": "Absolute path to a readable public CA PEM file. Omit for system trust."}
+  ]
+}

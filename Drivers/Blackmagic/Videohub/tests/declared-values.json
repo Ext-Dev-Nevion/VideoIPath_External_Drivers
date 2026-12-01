@@ -1,0 +1,15 @@
+{
+  "cases": [
+    {"input":"logLevel","value":"debug","declared":true,"parser":true},
+    {"input":"logLevel","value":"verbose","declared":false,"parser":false},
+    {"input":"videoipathUrl","value":"wss://vip.example.test:443/x-driver/v1","declared":true,"parser":true},
+    {"input":"videoipathUrl","value":"WSS://[2001:db8::1]/x-driver/v1","declared":true,"parser":true},
+    {"input":"videoipathUrl","value":"ws://vip.example.test/x-driver/v1","declared":false,"parser":false},
+    {"input":"videoipathUrl","value":"wss://vip.example.test/x-driver/v1?","declared":false,"parser":false},
+    {"input":"videoipathUrl","value":"wss://vip.example.test/wrong","declared":false,"parser":false},
+    {"input":"devicePort","value":65536,"declared":false,"parser":false},
+    {"input":"deviceHost","value":"   ","declared":true,"parser":false,"undeclared":"Host must contain non-whitespace characters."},
+    {"input":"nodeId","value":"not-a-uuid","declared":true,"parser":false,"undeclared":"Runtime requires a non-nil UUID; Driver Hub supplies one."},
+    {"input":"caBundle","value":"relative.pem","declared":true,"parser":false,"undeclared":"A supplied CA bundle must be an absolute path to a readable public PEM with valid certificates."}
+  ]
+}
