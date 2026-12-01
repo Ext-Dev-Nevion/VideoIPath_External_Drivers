@@ -1,0 +1,30 @@
+[package]
+name = "blackmagic-videohub"
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.100.1"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+bytes = "1.12.2"
+futures-util = { version = "0.3.34", features = ["sink"] }
+memchr = "2.8.3"
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.8.5"
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+time = { version = "0.3.55", features = ["formatting"] }
+tokio = { version = "1.54.1", features = ["macros", "rt", "net", "io-util", "sync", "time", "signal"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
+tokio-util = { version = "0.7.20", features = ["codec", "rt"] }
+uuid = { version = "1.29.3", features = ["v4"] }
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+await_holding_refcell_ref = "deny"

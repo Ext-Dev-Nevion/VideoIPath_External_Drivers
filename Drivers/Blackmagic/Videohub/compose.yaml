@@ -1,0 +1,27 @@
+services:
+  videohub:
+    image: ${DRIVER_IMAGE:?Set DRIVER_IMAGE to the verified local image}
+    pull_policy: never
+    env_file: .env
+    command: ["--lock"]
+    volumes:
+      - locks:/locks
+    read_only: true
+    mem_limit: 256m
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: "on-failure:5"
+    stop_grace_period: 5s
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/blackmagic-videohub", "healthcheck"]
+      interval: 10s
+      timeout: 2s
+      retries: 3
+volumes:
+  locks:
+    name: blackmagic-videohub-instance-locks
